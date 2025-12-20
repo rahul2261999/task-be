@@ -5,14 +5,14 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 )
 
 type userRepositorySQL struct {
 	db *sql.DB
 }
 
-func NewuserRepositorySQL(db *sql.DB) UserRepository {
+// NewUserRepositorySQL constructs a UserRepository backed by a SQL database.
+func NewUserRepositorySQL(db *sql.DB) UserRepository {
 	return &userRepositorySQL{db: db}
 }
 
@@ -22,19 +22,27 @@ func (r *userRepositorySQL) Create(ctx context.Context, user *User) (*User, erro
 	VALUES (?, ?, ?, ?, ?)
 	`
 
-	_, err := r.db.ExecContext(ctx, createUserQuery, user.Name, user.Email, user.Password, user.Type, user.Status)
+	result, err := r.db.ExecContext(ctx, createUserQuery, user.Name, user.Email, user.Password, user.Type, user.Status)
 
 	if err != nil {
 		return nil, fmt.Errorf("userRepositorySQL: create user: %w",
 			errors.Join(ErrUserInternal, err))
 	}
 
+	inserted_id, err := result.LastInsertId()
+	if err != nil {
+		return nil, fmt.Errorf("userRepositorySQL: fetch last insert id: %w",
+			errors.Join(ErrUserInternal, err))
+	}
+
+	user.Id = int(inserted_id)
+
 	return user, nil
 }
 
 func (r *userRepositorySQL) GetByID(ctx context.Context, id int) (*User, error) {
 	getUserQuery := `
-	SELECT id, name, email, password, user_type, status, created_at, updated_at
+	SELECT id, name, email, password, user_type, status
 	FROM users
 	WHERE id = ?
 	`
@@ -88,11 +96,11 @@ func (r *userRepositorySQL) GetByEmail(ctx context.Context, email string) (*User
 func (r *userRepositorySQL) Update(ctx context.Context, user_id int, user *User) (*User, error) {
 	updateUserQuery := `
 	UPDATE users
-	SET name = ?, email = ?, status = ?, updated_at = ?, updated_by = ?
+	SET name = ?, email = ?, status = ?
 	WHERE id = ?
 	`
 
-	_, err := r.db.ExecContext(ctx, updateUserQuery, user.Name, user.Email, user.Status, time.Now(), user_id)
+	_, err := r.db.ExecContext(ctx, updateUserQuery, user.Name, user.Email, user.Status, user_id)
 
 	if err != nil {
 		return nil, fmt.Errorf("userRepositorySQL: update user: %w",

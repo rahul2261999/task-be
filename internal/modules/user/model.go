@@ -25,7 +25,7 @@ type User struct {
 	Id        int        `json:"id"`
 	Name      string     `json:"name"`
 	Email     string     `json:"email"`
-	Password  string     `json:"password"`
+	Password  string     `json:"-"`
 	Type      UserType   `json:"type"`
 	Status    UserStatus `json:"status"`
 	CreatedBy int        `json:"created_by"`
@@ -50,8 +50,6 @@ var (
 	// Generic internal domain failure
 	// Used when infra fails but should not leak details
 	ErrUserInternal = errors.New("user internal error")
-
-	UserNotFoundError = errors.New("User not found")
 
 	ErrUserInvalidPassword = errors.New("user invalid password")
 )
