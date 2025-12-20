@@ -1,0 +1,5 @@
+development:
+  dialect: mysql
+  datasource: root:password@(127.0.0.1:3306)/todo?parseTime=true
+  dir: core/db/migrations
+  table: migrations
