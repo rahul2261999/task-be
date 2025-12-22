@@ -6,13 +6,18 @@ import (
 	"os"
 
 	"todo/core/db"
+	"todo/internal/modules/auth/authentication"
+	"todo/internal/modules/auth/authorization"
+	"todo/internal/modules/todo"
 	"todo/internal/modules/user"
 
 	"github.com/gorilla/mux"
+	"github.com/joho/godotenv"
 )
 
 func main() {
 	// Initialize the database
+	godotenv.Load()
 	err := db.Init()
 
 	if err != nil {
@@ -21,7 +26,14 @@ func main() {
 	}
 
 	router := mux.NewRouter()
-	user.RegisterUserRouter(router)
+
+	// Protected subrouter with authorization middleware
+	protected := router.NewRoute().Subrouter()
+	protected.Use(authorization.AuthorizationMiddleware)
+
+	authentication.RegisterAuthenticationRouter(router)
+	user.RegisterUserRouter(protected)
+	todo.RegisterTodoRouter(protected)
 
 	app_env := os.Getenv("APP_ENV")
 	if app_env == "" {

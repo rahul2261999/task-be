@@ -5,11 +5,9 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"strconv"
 
+	"todo/internal/security/identity"
 	"todo/internal/shared"
-
-	"github.com/gorilla/mux"
 )
 
 type UserHandler struct {
@@ -37,13 +35,11 @@ func (h *UserHandler) CreateUserHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	user := &User{
-		Name:      create_user_dto.Name,
-		Email:     create_user_dto.Email,
-		Password:  create_user_dto.Password,
-		Status:    UserStatusPending,
-		Type:      UserTypeRegular,
-		CreatedBy: 0,
-		UpdatedBy: 0,
+		Name:     create_user_dto.Name,
+		Email:    create_user_dto.Email,
+		Password: create_user_dto.Password,
+		Status:   UserStatusPending,
+		Type:     UserTypeRegular,
 	}
 
 	new_user, err := h.svc.CreateUser(ctx, user)
@@ -68,13 +64,11 @@ func (h *UserHandler) CreateUserHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	create_user_response_dto := &UserResponseDTO{
-		ID:        new_user.Id,
-		Name:      new_user.Name,
-		Email:     new_user.Email,
-		Status:    string(new_user.Status),
-		Type:      string(new_user.Type),
-		CreatedBy: new_user.CreatedBy,
-		UpdatedBy: new_user.UpdatedBy,
+		ID:     new_user.Id,
+		Name:   new_user.Name,
+		Email:  new_user.Email,
+		Status: string(new_user.Status),
+		Type:   string(new_user.Type),
 	}
 
 	response := shared.NewAPIResponse("User created successfully", create_user_response_dto)
@@ -83,17 +77,17 @@ func (h *UserHandler) CreateUserHandler(w http.ResponseWriter, r *http.Request) 
 
 func (h *UserHandler) GetUserByIDHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user_id := mux.Vars(r)["user_id"]
 
-	int_user_id, err := strconv.Atoi(user_id)
-	if err != nil {
-		api_error := shared.NewAPIError("bad_request", err.Error(), nil)
-		shared.WriteJSON(w, http.StatusBadRequest, api_error)
+	value := ctx.Value(identity.Key)
+	id, ok := value.(identity.Identity)
 
+	if !ok {
+		api_error := shared.NewAPIError("unauthorized", "Missing or invalid identity in context", nil)
+		shared.WriteJSON(w, http.StatusUnauthorized, api_error)
 		return
 	}
 
-	user, err := h.svc.GetUserByID(ctx, int_user_id)
+	user, err := h.svc.GetUserByID(ctx, id.UserID)
 
 	if err != nil {
 		status := http.StatusInternalServerError
@@ -112,13 +106,11 @@ func (h *UserHandler) GetUserByIDHandler(w http.ResponseWriter, r *http.Request)
 	}
 
 	get_user_response_dto := &UserResponseDTO{
-		ID:        user.Id,
-		Name:      user.Name,
-		Email:     user.Email,
-		Status:    string(user.Status),
-		Type:      string(user.Type),
-		CreatedBy: user.CreatedBy,
-		UpdatedBy: user.UpdatedBy,
+		ID:     user.Id,
+		Name:   user.Name,
+		Email:  user.Email,
+		Status: string(user.Status),
+		Type:   string(user.Type),
 	}
 
 	response_dto := shared.NewAPIResponse("User retrieved successfully", get_user_response_dto)
@@ -128,9 +120,16 @@ func (h *UserHandler) GetUserByIDHandler(w http.ResponseWriter, r *http.Request)
 
 func (h *UserHandler) GetUserByEmailHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	email := mux.Vars(r)["email"]
 
-	user, err := h.svc.GetUserByEmail(ctx, email)
+	value := ctx.Value(identity.Key)
+	id, ok := value.(identity.Identity)
+	if !ok {
+		api_error := shared.NewAPIError("unauthorized", "Missing or invalid identity in context", nil)
+		shared.WriteJSON(w, http.StatusUnauthorized, api_error)
+		return
+	}
+
+	user, err := h.svc.GetUserByEmail(ctx, id.Email)
 	if err != nil {
 		status := http.StatusInternalServerError
 		code := "internal_error"
@@ -148,13 +147,11 @@ func (h *UserHandler) GetUserByEmailHandler(w http.ResponseWriter, r *http.Reque
 	}
 
 	get_user_response_dto := &UserResponseDTO{
-		ID:        user.Id,
-		Name:      user.Name,
-		Email:     user.Email,
-		Status:    string(user.Status),
-		Type:      string(user.Type),
-		CreatedBy: user.CreatedBy,
-		UpdatedBy: user.UpdatedBy,
+		ID:     user.Id,
+		Name:   user.Name,
+		Email:  user.Email,
+		Status: string(user.Status),
+		Type:   string(user.Type),
 	}
 
 	response_dto := shared.NewAPIResponse("User retrieved successfully", get_user_response_dto)
@@ -163,20 +160,18 @@ func (h *UserHandler) GetUserByEmailHandler(w http.ResponseWriter, r *http.Reque
 
 func (h *UserHandler) UpdateUserHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user_id := mux.Vars(r)["user_id"]
 
-	int_user_id, err := strconv.Atoi(user_id)
-
-	if err != nil {
-		api_error := shared.NewAPIError("bad_request", err.Error(), nil)
-		shared.WriteJSON(w, http.StatusBadRequest, api_error)
-
+	value := ctx.Value(identity.Key)
+	id, ok := value.(identity.Identity)
+	if !ok {
+		api_error := shared.NewAPIError("unauthorized", "Missing or invalid identity in context", nil)
+		shared.WriteJSON(w, http.StatusUnauthorized, api_error)
 		return
 	}
 
 	var patch_user_dto PatchUserDTO
 
-	err = json.NewDecoder(r.Body).Decode(&patch_user_dto)
+	err := json.NewDecoder(r.Body).Decode(&patch_user_dto)
 
 	if err != nil {
 		api_error := shared.NewAPIError("bad_request", err.Error(), nil)
@@ -193,7 +188,7 @@ func (h *UserHandler) UpdateUserHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	user, err := h.svc.UpdateUser(ctx, int_user_id, &patch_user_dto)
+	user, err := h.svc.UpdateUser(ctx, id.UserID, &patch_user_dto)
 
 	if err != nil {
 		status := http.StatusInternalServerError
@@ -212,13 +207,11 @@ func (h *UserHandler) UpdateUserHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	update_user_response_dto := &UserResponseDTO{
-		ID:        user.Id,
-		Name:      user.Name,
-		Email:     user.Email,
-		Status:    string(user.Status),
-		Type:      string(user.Type),
-		CreatedBy: user.CreatedBy,
-		UpdatedBy: user.UpdatedBy,
+		ID:     user.Id,
+		Name:   user.Name,
+		Email:  user.Email,
+		Status: string(user.Status),
+		Type:   string(user.Type),
 	}
 
 	response_dto := shared.NewAPIResponse("User updated successfully", update_user_response_dto)
@@ -227,20 +220,18 @@ func (h *UserHandler) UpdateUserHandler(w http.ResponseWriter, r *http.Request) 
 
 func (h *UserHandler) UpdateUserStatusHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user_id := mux.Vars(r)["user_id"]
 
-	int_user_id, err := strconv.Atoi(user_id)
-
-	if err != nil {
-		api_error := shared.NewAPIError("bad_request", err.Error(), nil)
-		shared.WriteJSON(w, http.StatusBadRequest, api_error)
-
+	value := ctx.Value(identity.Key)
+	id, ok := value.(identity.Identity)
+	if !ok {
+		api_error := shared.NewAPIError("unauthorized", "Missing or invalid identity in context", nil)
+		shared.WriteJSON(w, http.StatusUnauthorized, api_error)
 		return
 	}
 
 	var patch_user_status_dto PatchUserStatusDTO
 
-	err = json.NewDecoder(r.Body).Decode(&patch_user_status_dto)
+	err := json.NewDecoder(r.Body).Decode(&patch_user_status_dto)
 
 	if err != nil {
 		api_error := shared.NewAPIError("bad_request", err.Error(), nil)
@@ -250,7 +241,7 @@ func (h *UserHandler) UpdateUserStatusHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	user, err := h.svc.UpdateUserStatus(ctx, int_user_id, &patch_user_status_dto)
+	user, err := h.svc.UpdateUserStatus(ctx, id.UserID, &patch_user_status_dto)
 
 	if err != nil {
 		status := http.StatusInternalServerError
@@ -269,13 +260,11 @@ func (h *UserHandler) UpdateUserStatusHandler(w http.ResponseWriter, r *http.Req
 	}
 
 	user_response_dto := &UserResponseDTO{
-		ID:        user.Id,
-		Name:      user.Name,
-		Email:     user.Email,
-		Status:    string(user.Status),
-		Type:      string(user.Type),
-		CreatedBy: user.CreatedBy,
-		UpdatedBy: user.UpdatedBy,
+		ID:     user.Id,
+		Name:   user.Name,
+		Email:  user.Email,
+		Status: string(user.Status),
+		Type:   string(user.Type),
 	}
 
 	response := shared.NewAPIResponse("user status updated successfully", user_response_dto)
@@ -284,19 +273,17 @@ func (h *UserHandler) UpdateUserStatusHandler(w http.ResponseWriter, r *http.Req
 
 func (h *UserHandler) UpdateUserPasswordHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user_id := mux.Vars(r)["user_id"]
 
-	int_user_id, err := strconv.Atoi(user_id)
-
-	if err != nil {
-		api_error := shared.NewAPIError("bad_request", err.Error(), nil)
-		shared.WriteJSON(w, http.StatusBadRequest, api_error)
-
+	value := ctx.Value(identity.Key)
+	id, ok := value.(identity.Identity)
+	if !ok {
+		api_error := shared.NewAPIError("unauthorized", "Missing or invalid identity in context", nil)
+		shared.WriteJSON(w, http.StatusUnauthorized, api_error)
 		return
 	}
 
 	var patch_user_password_dto PatchUserPasswordDTO
-	err = json.NewDecoder(r.Body).Decode(&patch_user_password_dto)
+	err := json.NewDecoder(r.Body).Decode(&patch_user_password_dto)
 
 	if err != nil {
 		api_error := shared.NewAPIError("bad_request", err.Error(), nil)
@@ -312,7 +299,7 @@ func (h *UserHandler) UpdateUserPasswordHandler(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	user, err := h.svc.UpdateUserPassword(ctx, int_user_id, &patch_user_password_dto)
+	user, err := h.svc.UpdateUserPassword(ctx, id.UserID, &patch_user_password_dto)
 
 	if err != nil {
 		status := http.StatusInternalServerError
@@ -331,13 +318,11 @@ func (h *UserHandler) UpdateUserPasswordHandler(w http.ResponseWriter, r *http.R
 	}
 
 	user_response_dto := &UserResponseDTO{
-		ID:        user.Id,
-		Name:      user.Name,
-		Email:     user.Email,
-		Status:    string(user.Status),
-		Type:      string(user.Type),
-		CreatedBy: user.CreatedBy,
-		UpdatedBy: user.UpdatedBy,
+		ID:     user.Id,
+		Name:   user.Name,
+		Email:  user.Email,
+		Status: string(user.Status),
+		Type:   string(user.Type),
 	}
 
 	response_dto := shared.NewAPIResponse("user password updated successfully", user_response_dto)
@@ -346,17 +331,16 @@ func (h *UserHandler) UpdateUserPasswordHandler(w http.ResponseWriter, r *http.R
 
 func (h *UserHandler) DeleteUserHandler(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	user_id := mux.Vars(r)["user_id"]
 
-	int_user_id, err := strconv.Atoi(user_id)
-
-	if err != nil {
-		api_error := shared.NewAPIError("bad_request", err.Error(), nil)
-		shared.WriteJSON(w, http.StatusBadRequest, api_error)
+	value := ctx.Value(identity.Key)
+	id, ok := value.(identity.Identity)
+	if !ok {
+		api_error := shared.NewAPIError("unauthorized", "Missing or invalid identity in context", nil)
+		shared.WriteJSON(w, http.StatusUnauthorized, api_error)
 		return
 	}
 
-	err = h.svc.DeleteUser(ctx, int_user_id)
+	err := h.svc.DeleteUser(ctx, id.UserID)
 
 	if err != nil {
 		status := http.StatusInternalServerError

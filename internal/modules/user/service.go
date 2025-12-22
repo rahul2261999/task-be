@@ -97,7 +97,7 @@ func (s *userService) UpdateUserPassword(ctx context.Context, user_id int, data 
 		return nil, err
 	}
 
-	check_password := compareHashedPassword(user.Password, data.CurrentPassword)
+	check_password := CompareHashedPassword(user.Password, data.CurrentPassword)
 
 	if !check_password {
 		return nil, ErrUserInvalidPassword
@@ -133,7 +133,7 @@ func hashPassword(password string) (string, error) {
 	return string(hashed_password), nil
 }
 
-func compareHashedPassword(hashed_password, password string) bool {
+func CompareHashedPassword(hashed_password, password string) bool {
 	err := bcrypt.CompareHashAndPassword([]byte(hashed_password), []byte(password))
 
 	if err != nil {

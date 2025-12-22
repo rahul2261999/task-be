@@ -2,6 +2,7 @@ package user
 
 import (
 	"errors"
+	"time"
 )
 
 type UserType string
@@ -28,8 +29,8 @@ type User struct {
 	Password  string     `json:"-"`
 	Type      UserType   `json:"type"`
 	Status    UserStatus `json:"status"`
-	CreatedBy int        `json:"created_by"`
-	UpdatedBy int        `json:"updated_by"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
 }
 
 var (
