@@ -20,7 +20,7 @@ type Todo struct {
 	Description string     `json:"description"`
 	Status      TodoStatus `json:"status"`
 	UserId      int        `json:"user_id"`
-	DueDate     *time.Time `json:"due_date"`
+	DueDate     time.Time  `json:"due_date"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	CreatedBy   int        `json:"created_by"`

@@ -11,6 +11,7 @@ import (
 	"todo/internal/modules/todo"
 	"todo/internal/modules/user"
 
+	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
 	"github.com/joho/godotenv"
 )
@@ -35,6 +36,14 @@ func main() {
 	user.RegisterUserRouter(protected)
 	todo.RegisterTodoRouter(protected)
 
+	// CORS configuration for frontend origin
+	corsHandler := handlers.CORS(
+		handlers.AllowedOrigins([]string{"*"}),
+		handlers.AllowedMethods([]string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}),
+		handlers.AllowedHeaders([]string{"Content-Type", "Authorization"}),
+		handlers.AllowCredentials(),
+	)
+
 	app_env := os.Getenv("APP_ENV")
 	if app_env == "" {
 		app_env = "development"
@@ -48,7 +57,7 @@ func main() {
 	addr := ":" + app_port
 
 	fmt.Printf("Server is running in %s mode on port %s\n", app_env, app_port)
-	if err := http.ListenAndServe(addr, router); err != nil {
+	if err := http.ListenAndServe(addr, corsHandler(router)); err != nil {
 		fmt.Printf("Server stopped with error: %v\n", err)
 	}
 }

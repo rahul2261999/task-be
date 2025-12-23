@@ -24,6 +24,7 @@ func (s *todoService) CreateTodo(ctx context.Context, user_id int, todo *CreateT
 		Description: todo.Description,
 		UserId:      user_id,
 		Status:      TodoStatusPending,
+		DueDate:     todo.DueDate,
 		CreatedBy:   user_id,
 		UpdatedBy:   user_id,
 	}
@@ -75,7 +76,7 @@ func (s *todoService) UpdateTodo(ctx context.Context, todo_id int, todo *UpdateT
 	}
 
 	if todo.DueDate != nil {
-		existing_todo.DueDate = todo.DueDate
+		existing_todo.DueDate = *todo.DueDate
 	}
 
 	updated_todo, err := s.todoRepo.Update(ctx, todo_id, existing_todo)

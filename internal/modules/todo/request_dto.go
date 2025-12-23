@@ -6,18 +6,23 @@ import (
 )
 
 type CreateTodoDTO struct {
-	Title       string     `json:"title"`
-	Description string     `json:"description"`
-	DueDate     *time.Time `json:"due_date"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	DueDate     time.Time `json:"due_date"`
 }
 
 func (r *CreateTodoDTO) Validate() error {
+	now := time.Now().UTC().Truncate(time.Minute)
+	due := r.DueDate.UTC().Truncate(time.Minute)
+
 	switch {
 	case r.Title == "":
 		return errors.New("title is required")
 	case r.Description == "":
 		return errors.New("description is required")
-	case r.DueDate != nil && r.DueDate.Before(time.Now()):
+	case r.DueDate.IsZero():
+		return errors.New("due date is required")
+	case due.Before(now):
 		return errors.New("due date can not be in the past")
 
 	default:
@@ -33,18 +38,28 @@ type UpdateTodoDTO struct {
 }
 
 func (r *UpdateTodoDTO) Validate() error {
-	switch {
-	case r.Title != nil && *r.Title == "":
+	now := time.Now().UTC().Truncate(time.Minute)
+
+	if r.Title != nil && *r.Title == "" {
 		return errors.New("title is required")
-	case r.Description != nil && *r.Description == "":
-		return errors.New("description is required")
-	case r.Status != nil && *r.Status != TodoStatusPending && *r.Status != TodoStatusInProgress && *r.Status != TodoStatusCompleted && *r.Status != TodoStatusCancelled:
-		return errors.New("status is invalid")
-	case r.DueDate != nil && r.DueDate.Before(time.Now()):
-		return errors.New("due date can not be in the past")
-	default:
-		return nil
 	}
+
+	if r.Description != nil && *r.Description == "" {
+		return errors.New("description is required")
+	}
+
+	if r.Status != nil && *r.Status != TodoStatusPending && *r.Status != TodoStatusInProgress && *r.Status != TodoStatusCompleted && *r.Status != TodoStatusCancelled {
+		return errors.New("status is invalid")
+	}
+
+	if r.DueDate != nil {
+		due := r.DueDate.UTC().Truncate(time.Minute)
+		if due.Before(now) {
+			return errors.New("due date can not be in the past")
+		}
+	}
+
+	return nil
 }
 
 type ListTodoDTO struct {
